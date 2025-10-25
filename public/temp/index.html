@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VideoTube - Login/Register</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        /* Simple animation for loading state */
+        .loading-dots::after {
+            content: ' .';
+            animation: dot-animation 1s steps(3, start) infinite;
+        }
+        @keyframes dot-animation {
+            0% { content: ' .'; }
+            33% { content: ' . .'; }
+            66% { content: ' . . .'; }
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen flex items-center justify-center p-4">
+
+    <div class="w-full max-w-lg">
+        <header class="text-center mb-10">
+            <h1 class="text-5xl font-extrabold text-red-500">VideoTube</h1>
+            <p class="text-gray-400 mt-2">The future of video sharing.</p>
+        </header>
+
+        <!-- Main Form Container -->
+        <div id="auth-container" class="bg-gray-800 p-8 rounded-xl shadow-2xl border border-gray-700">
+            
+            <!-- Message Area -->
+            <div id="message-box" class="hidden mb-4 p-3 rounded-lg text-center font-medium"></div>
+
+            <!-- Auth Form -->
+            <form id="auth-form" enctype="multipart/form-data">
+                <h2 id="form-title" class="text-3xl font-bold mb-6 text-white text-center">Register Account</h2>
+
+                <!-- Text Fields -->
+                <div id="text-fields" class="space-y-4 mb-6">
+                    <!-- Dynamic fields will be inserted here -->
+                </div>
+
+                <!-- File Fields -->
+                <div id="file-fields" class="space-y-4 mb-8">
+                    <!-- Dynamic file fields will be inserted here -->
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="space-y-4">
+                    <button type="submit" id="submit-btn" class="w-full py-3 bg-red-600 hover:bg-red-700 rounded-lg font-semibold text-lg transition duration-200 shadow-md shadow-red-500/50">
+                        Register
+                    </button>
+                    <p class="text-center text-sm text-gray-400">
+                        Already have an account? 
+                        <a href="#" id="toggle-link" class="text-red-400 hover:text-red-300 font-semibold transition duration-200">Log In</a>
+                    </p>
+                </div>
+            </form>
+        </div>
+        
+        <footer class="text-center text-xs text-gray-600 mt-6">
+            <p>API Status: <span id="api-status" class="font-bold">Checking...</span></p>
+        </footer>
+    </div>
+
+    <script>
+        const API_BASE_URL = "http://localhost:8000/api/v1/users";
+        const form = document.getElementById('auth-form');
+        const formTitle = document.getElementById('form-title');
+        const messageBox = document.getElementById('message-box');
+        const toggleLink = document.getElementById('toggle-link');
+        const submitBtn = document.getElementById('submit-btn');
+        const apiStatus = document.getElementById('api-status');
+        const textFieldsContainer = document.getElementById('text-fields');
+        const fileFieldsContainer = document.getElementById('file-fields');
+        
+        let isRegisterMode = true;
+
+        // --- Core Application Logic ---
+        
+        // Configuration for Register and Login modes
+        const registerConfig = [
+            { id: 'fullName', type: 'text', placeholder: 'Full Name', required: true, isFile: false },
+            { id: 'username', type: 'text', placeholder: 'Username', required: true, isFile: false },
+            { id: 'email', type: 'email', placeholder: 'Email Address', required: true, isFile: false },
+            { id: 'password', type: 'password', placeholder: 'Password', required: true, isFile: false },
+            { id: 'avatar', type: 'file', placeholder: 'Avatar Image (Required)', required: true, isFile: true },
+            { id: 'coverImage', type: 'file', placeholder: 'Cover Image (Optional)', required: false, isFile: true }
+        ];
+
+        const loginConfig = [
+            { id: 'username', type: 'text', placeholder: 'Username or Email', required: true, isFile: false },
+            { id: 'password', type: 'password', placeholder: 'Password', required: true, isFile: false }
+        ];
+
+        // --- Utility Functions ---
+
+        /**
+         * Displays a temporary message (success or error) in the UI.
+         * @param {string} message 
+         * @param {boolean} isSuccess 
+         */
+        const showMessage = (message, isSuccess = true) => {
+            messageBox.textContent = message;
+            messageBox.classList.remove('hidden', 'bg-red-800', 'bg-green-800');
+            if (isSuccess) {
+                messageBox.classList.add('bg-green-800', 'text-white');
+            } else {
+                messageBox.classList.add('bg-red-800', 'text-white');
+            }
+            setTimeout(() => {
+                messageBox.classList.add('hidden');
+            }, 5000);
+        };
+
+        /**
+         * Checks the health of the API server.
+         */
+        const checkApiHealth = async () => {
+            try {
+                const response = await fetch('http://localhost:8000/');
+                if (response.ok) {
+                    apiStatus.textContent = 'Running (200)';
+                    apiStatus.classList.add('text-green-400');
+                } else {
+                    apiStatus.textContent = `Error (${response.status})`;
+                    apiStatus.classList.add('text-yellow-400');
+                }
+            } catch (error) {
+                apiStatus.textContent = 'Offline (Refused)';
+                apiStatus.classList.add('text-red-400');
+            }
+        };
+
+
+        /**
+         * Generates and inserts the form fields based on the current mode.
+         */
+        const renderForm = () => {
+            const config = isRegisterMode ? registerConfig : loginConfig;
+            formTitle.textContent = isRegisterMode ? 'Register Account' : 'Login to VideoTube';
+            submitBtn.textContent = isRegisterMode ? 'Register' : 'Log In';
+            toggleLink.textContent = isRegisterMode ? 'Log In' : 'Register';
+            
+            textFieldsContainer.innerHTML = '';
+            fileFieldsContainer.innerHTML = '';
+            
+            config.forEach(field => {
+                const input = document.createElement('input');
+                input.id = field.id;
+                input.name = field.id;
+                input.type = field.type;
+                input.required = field.required;
+                
+                if (field.isFile) {
+                    // File inputs require specific styling
+                    input.className = 'w-full text-sm text-gray-400 border border-gray-600 rounded-lg cursor-pointer bg-gray-700 focus:outline-none file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-red-500 file:text-white hover:file:bg-red-600';
+                    input.setAttribute('aria-label', field.placeholder);
+                    fileFieldsContainer.appendChild(input);
+
+                    const label = document.createElement('label');
+                    label.htmlFor = field.id;
+                    label.className = 'block text-sm font-medium text-gray-400 mb-1';
+                    label.textContent = field.placeholder;
+                    fileFieldsContainer.appendChild(label);
+                    fileFieldsContainer.appendChild(input);
+
+                } else {
+                    // Standard text inputs
+                    input.placeholder = field.placeholder;
+                    input.className = 'w-full p-3 bg-gray-700 border border-gray-600 rounded-lg focus:border-red-500 focus:ring-red-500 focus:outline-none transition duration-200';
+                    textFieldsContainer.appendChild(input);
+                }
+            });
+        };
+
+        /**
+         * Handles the form submission (Register/Login).
+         * @param {Event} e 
+         */
+        const handleFormSubmit = async (e) => {
+            e.preventDefault();
+            
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = isRegisterMode ? 'Registering<span class="loading-dots"></span>' : 'Logging In<span class="loading-dots"></span>';
+            messageBox.classList.add('hidden');
+
+            const endpoint = isRegisterMode ? `${API_BASE_URL}/register` : `${API_BASE_URL}/login`;
+            
+            // For both register (files) and login (text), FormData is the easiest way to handle the body
+            const formData = new FormData(form);
+            
+            // For login, we can use JSON if only text fields are present (but FormData is compatible)
+            
+            try {
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    body: formData // Correctly handles both multipart/form-data for register and key/value for login
+                });
+                
+                const data = await response.json();
+
+                if (data.success) {
+                    showMessage(data.message + ". Welcome back!", true);
+                    
+                    // On successful login, save tokens for future use (e.g., in localStorage, though cookies are usually preferred)
+                    if (!isRegisterMode) {
+                        localStorage.setItem('accessToken', data.data.accessToken);
+                        console.log("Login Success. Access Token stored locally.");
+                        // Redirect to the dashboard or home page after a successful login
+                        // window.location.href = '/dashboard'; 
+                    }
+                    
+                } else {
+                    showMessage(data.message || "An unknown error occurred.", false);
+                    console.error("API Error:", data.data || data);
+                }
+
+            } catch (error) {
+                showMessage("Could not connect to the server or a network error occurred.", false);
+                console.error("Fetch Error:", error);
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = isRegisterMode ? 'Register' : 'Log In';
+            }
+        };
+
+        // --- Event Listeners and Initialization ---
+
+        form.addEventListener('submit', handleFormSubmit);
+        
+        toggleLink.addEventListener('click', (e) => {
+            e.preventDefault();
+            isRegisterMode = !isRegisterMode;
+            renderForm();
+        });
+
+        // Initialize the page
+        window.onload = () => {
+            checkApiHealth();
+            renderForm();
+        };
+
+    </script>
+</body>
+</html>

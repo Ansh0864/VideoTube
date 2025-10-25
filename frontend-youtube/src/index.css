@@ -1,0 +1,22 @@
+/* frontend-youtube/src/index.css */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Custom scrollbar-hide utility for the category bar and sidebar */
+.scrollbar-hide::-webkit-scrollbar {
+    display: none; /* For Chrome, Safari, and Opera */
+}
+
+.scrollbar-hide {
+    -ms-overflow-style: none;  /* For IE and Edge */
+    scrollbar-width: none;  /* For Firefox */
+}
+
+/* Base style for dark/light mode transition */
+html.dark {
+    color-scheme: dark;
+}
+html.light {
+    color-scheme: light;
+}
